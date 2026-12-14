@@ -1,0 +1,73 @@
+name: Multi-Job Python Calculator
+
+on:
+  workflow_dispatch:
+    inputs:
+      num1:
+        description: 'First Number'
+        required: true
+        default: '10'
+        type: string
+      num2:
+        description: 'Second Number'
+        required: true
+        default: '5'
+        type: string
+      operation:
+        description: 'Operation to perform'
+        required: true
+        default: 'add'
+        type: choice
+        options:
+          - add
+          - subtract
+          - multiply
+          - divide
+
+jobs:
+  # Job 1: Validate inputs using Bash regex
+  validate-inputs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check if inputs are valid numbers
+        run: |
+          re='^-?[0-9]+([.][0-9]+)?$'
+          if ! [[ "${{ inputs.num1 }}" =~ $re ]] || ! [[ "${{ inputs.num2 }}" =~ $re ]]; then
+            echo "Error: Both inputs must be valid numbers."
+            exit 1
+          fi
+          echo "Inputs validated: ${{ inputs.num1 }} and ${{ inputs.num2 }}"
+
+  # Job 2: Execute Python script and export output
+  run-calculation:
+    needs: validate-inputs
+    runs-on: ubuntu-latest
+    outputs:
+      calc_result: ${{ steps.math.outputs.result }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Python Calculator
+        id: math
+        run: |
+          RESULT=$(python calc.py --num1 "${{ inputs.num1 }}" --num2 "${{ inputs.num2 }}" --op "${{ inputs.operation }}")
+          echo "Calculated Result: $RESULT"
+          echo "result=$RESULT" >> "$GITHUB_OUTPUT"
+
+  # Job 3: Consume the output from Job 2 and publish a summary
+  report-result:
+    needs: run-calculation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Display Final Report
+        run: |
+          echo "### Calculation Complete" >> $GITHUB_STEP_SUMMARY
+          echo "| Input 1 | Operation | Input 2 | Result |" >> $GITHUB_STEP_SUMMARY
+          echo "| :--- | :--- | :--- | :--- |" >> $GITHUB_STEP_SUMMARY
+          echo "| ${{ inputs.num1 }} | ${{ inputs.operation }} | ${{ inputs.num2 }} | **${{ needs.run-calculation.outputs.calc_result }}** |" >> $GITHUB_STEP_SUMMARY
