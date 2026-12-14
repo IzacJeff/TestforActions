@@ -55,6 +55,8 @@ jobs:
 
       - name: Run Python Calculator
         id: math
+        env:
+          API_KEY: ${{ secrets.MY_API_KEY }}
         run: |
           RESULT=$(python calc.py --num1 "${{ inputs.num1 }}" --num2 "${{ inputs.num2 }}" --op "${{ inputs.operation }}")
           echo "Calculated Result: $RESULT"
